@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseEnv } from "./env";
 
 const valid = {
-  DB_URL: "postgres://user:pass@localhost:5432/kortslutning",
+  DATABASE_URL: "postgres://user:pass@localhost:5432/kortslutning",
   GOOGLE_CLIENT_ID: "client-id",
   GOOGLE_CLIENT_SECRET: "client-secret",
   BETTER_AUTH_SECRET: "x".repeat(32),
@@ -14,7 +14,7 @@ const valid = {
 describe("parseEnv", () => {
   it("parses a valid environment and derives hosts", () => {
     expect(parseEnv(valid)).toEqual({
-      dbUrl: valid.DB_URL,
+      dbUrl: valid.DATABASE_URL,
       googleClientId: "client-id",
       googleClientSecret: "client-secret",
       betterAuthSecret: "x".repeat(32),
@@ -54,6 +54,13 @@ describe("parseEnv", () => {
 
   it.each(Object.keys(valid))("names %s when it is missing", (name) => {
     expect(() => parseEnv({ ...valid, [name]: undefined })).toThrow(name);
+  });
+
+  it("falls back to DB_URL, the old name of DATABASE_URL", () => {
+    const old = { ...valid, DATABASE_URL: undefined, DB_URL: "postgres://old" };
+    expect(parseEnv(old).dbUrl).toBe("postgres://old");
+    expect(parseEnv({ ...old, DATABASE_URL: "" }).dbUrl).toBe("postgres://old");
+    expect(parseEnv({ ...old, DATABASE_URL: valid.DATABASE_URL }).dbUrl).toBe(valid.DATABASE_URL);
   });
 
   it("rejects non-http URLs", () => {

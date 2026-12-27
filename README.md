@@ -46,7 +46,7 @@ The app validates these at startup and refuses to start, naming the problem, if 
 
 | Variable               | Production example                            | Purpose                                                            |
 | ---------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
-| `DB_URL`               | `postgres://user:pass@host:5432/kortslutning` | PostgreSQL connection string                                       |
+| `DATABASE_URL`         | `postgres://user:pass@host:5432/kortslutning` | PostgreSQL connection string                                       |
 | `GOOGLE_CLIENT_ID`     | `…apps.googleusercontent.com`                 | Google OAuth client ID                                             |
 | `GOOGLE_CLIENT_SECRET` |                                               | Google OAuth client secret                                         |
 | `BETTER_AUTH_SECRET`   | output of `openssl rand -base64 32`           | Signs session cookies (at least 32 characters)                     |
@@ -75,7 +75,15 @@ The app restricts sign-in to `@kthais.com` itself as well: it asks Google for th
 
 ## Deployment
 
-The image is built from the `Dockerfile` (Next.js standalone output, Node.js 22):
+kortslutning runs on KTHAIS's delivery pipeline:
+
+- **Staging:** every merge to `main` builds `ghcr.io/kthaisociety/kortslutning:sha-<commit>` and deploys it.
+- **Production:** merging the release PR that release-please keeps open deploys that version.
+- **Configuration** is in [`kthaisociety/deployments`](https://github.com/kthaisociety/deployments), `projects/kortslutning/project.yaml`; secret values are in OpenBao, and production's database is backed up every night. The full guide is [app-delivery.md](https://github.com/kthaisociety/infrastructure/blob/main/docs/app-delivery.md).
+
+PR titles are Conventional Commits (`feat: …`, `fix: …`): they become the changelog and decide the next version.
+
+To run the image by hand (Next.js standalone output, Node.js 22):
 
 ```bash
 docker build -t kortslutning .
@@ -87,7 +95,7 @@ docker run -p 3000:3000 --env-file /etc/kortslutning/production.env kortslutning
 - **`HOSTNAME`:** keep the Dockerfile's `HOSTNAME=0.0.0.0`. With a loopback value such as `127.0.0.1`, Next.js treats the app's internal rewrites as external requests and **every short link returns 404**.
 - **Database:** PostgreSQL 14 or newer. Migrations run automatically at startup, so run a single instance (or make sure only one starts at a time).
 - **Offboarding:** sessions last 7 days and are not extended, so someone removed from the kthais.com Workspace loses access within a week. To revoke access immediately, delete their user row (this also deletes their sessions; their links stay, without an author):
-  `psql "$DB_URL" -c "DELETE FROM \"user\" WHERE email = 'name@kthais.com';"`
+  `psql "$DATABASE_URL" -c "DELETE FROM \"user\" WHERE email = 'name@kthais.com';"`
 - **Secrets:** generate `BETTER_AUTH_SECRET` once (`openssl rand -base64 32`) and keep it stable; changing it signs everyone out.
 - `.dockerignore` keeps `.env` files out of the image; configuration comes only from the runtime environment.
 
@@ -96,7 +104,7 @@ docker run -p 3000:3000 --env-file /etc/kortslutning/production.env kortslutning
 - **Unit tests** (`*.test.ts`): slug and URL rules, host routing, env parsing, the email-domain check, QR rendering.
 - **Integration tests** (`*.int.test.ts`): the link repository and service against PostgreSQL (`TEST_DB_URL`).
 - **Smoke test** (`npm run smoke`): the real standalone server, checked over HTTP with real `Host` headers.
-- **CI** (`.github/workflows/ci.yml`) runs lint, typecheck, tests, an environment-less build (like the Docker build), the smoke test, and a Docker build.
+- **CI** (`.github/workflows/pr.yml` on PRs, `build.yml` on `main`) runs lint, typecheck, tests, an environment-less build (like the Docker build), the smoke test, and a Docker build.
 
 Manual checklist (needs a real Google OAuth client):
 

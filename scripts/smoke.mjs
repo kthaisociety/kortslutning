@@ -7,7 +7,7 @@ import http from "node:http";
 import pg from "pg";
 
 const REQUIRED = [
-  "DB_URL",
+  "DATABASE_URL",
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
   "BETTER_AUTH_SECRET",
@@ -88,7 +88,7 @@ async function main() {
   ];
 
   const server = startServer();
-  const pool = new pg.Pool({ connectionString: process.env.DB_URL });
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   let failures = 0;
   try {
     await waitForServer(server, appHost); // Migrations have run once the server answers.
