@@ -56,13 +56,6 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, [name]: undefined })).toThrow(name);
   });
 
-  it("falls back to DB_URL, the old name of DATABASE_URL", () => {
-    const old = { ...valid, DATABASE_URL: undefined, DB_URL: "postgres://old" };
-    expect(parseEnv(old).dbUrl).toBe("postgres://old");
-    expect(parseEnv({ ...old, DATABASE_URL: "" }).dbUrl).toBe("postgres://old");
-    expect(parseEnv({ ...old, DATABASE_URL: valid.DATABASE_URL }).dbUrl).toBe(valid.DATABASE_URL);
-  });
-
   it("rejects non-http URLs", () => {
     expect(() => parseEnv({ ...valid, ROOT_REDIRECT_URL: "ftp://kthais.com" })).toThrow(
       /ROOT_REDIRECT_URL: must be an http/,

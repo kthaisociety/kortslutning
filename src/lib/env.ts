@@ -38,8 +38,7 @@ function configError(details: string[]): Error {
 }
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  // DB_URL is the old name, still set on the app this one replaces (Linear IT-150). Remove it with that app.
-  const result = envSchema.safeParse({ ...source, DATABASE_URL: source.DATABASE_URL || source.DB_URL });
+  const result = envSchema.safeParse(source);
   if (!result.success) {
     throw configError(result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`));
   }
