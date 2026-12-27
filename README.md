@@ -57,19 +57,22 @@ The app validates these at startup and refuses to start, naming the problem, if 
 
 ## Google Cloud OAuth setup
 
-This is a one-time manual step. You need access to a Google Cloud project, ideally one inside the kthais.com Google Workspace organization.
+There is one client per environment, both in the Google Cloud project `kthais-kortslutning`:
 
-1. Open the [Google Cloud console](https://console.cloud.google.com/) and select or create a project that belongs to the **kthais.com** organization.
-2. Go to **Google Auth Platform** (APIs & Services → OAuth consent screen).
+| Client                    | Used by                       | Authorized redirect URIs                                                                                   |
+| ------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `kortslutning-production` | production                    | `https://app.ktha.is/api/auth/callback/google`                                                             |
+| `kortslutning-staging`    | staging and local development | `https://app-staging.ktha.is/api/auth/callback/google`<br>`http://localhost:3000/api/auth/callback/google` |
+
+**For local development**, ask the Platform team for the staging client's ID and secret and put them in your `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Never use production's. For the deployed app, each environment's values are in OpenBao.
+
+The project is made by OpenTofu in [`kthaisociety/infrastructure`](https://github.com/kthaisociety/infrastructure/blob/main/docs/gcp.md), but its consent screen and clients are made by hand. To rebuild them:
+
+1. Open **Google Auth Platform** in the [Google Cloud console](https://console.cloud.google.com/), in that project.
    - **Branding:** app name `ktha.is`, a support email, and optionally the KTH AI Society logo.
-   - **Audience:** choose **Internal**. Google then only lets kthais.com Workspace accounts sign in, on top of the app's own checks. (Internal is only available for projects inside a Workspace organization.)
+   - **Audience:** choose **Internal**. Google then only lets kthais.com Workspace accounts sign in, on top of the app's own checks.
    - **Data access:** no extra scopes are needed. Sign-in uses `openid`, `email` and `profile`.
-3. Go to **Clients → Create client**.
-   - Application type: **Web application**, name `ktha.is dashboard`.
-   - **Authorized redirect URIs**:
-     - `https://app.ktha.is/api/auth/callback/google`
-     - `http://localhost:3000/api/auth/callback/google` (local development)
-4. Copy the **Client ID** and **Client secret** into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: your local `.env` for development, and the production secret store for the deployment. You can also create a separate client for local development.
+2. Go to **Clients → Create client**, type **Web application**, once per row of the table.
 
 The app restricts sign-in to `@kthais.com` itself as well: it asks Google for the `kthais.com` hosted domain and verifies the ID token's `hd` claim, and it refuses to create a user unless the verified email ends in `@kthais.com`.
 
