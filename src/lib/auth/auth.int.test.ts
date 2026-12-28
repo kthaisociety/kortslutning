@@ -7,7 +7,7 @@ import { createTestDb, createTestUser, resetDb } from "@/test/db";
 import { createAuth } from "./auth";
 
 const env = parseEnv({
-  DB_URL: "unused-the-test-db-is-injected",
+  DATABASE_URL: "unused-the-test-db-is-injected",
   GOOGLE_CLIENT_ID: "test-client-id",
   GOOGLE_CLIENT_SECRET: "test-client-secret",
   BETTER_AUTH_SECRET: "x".repeat(32),

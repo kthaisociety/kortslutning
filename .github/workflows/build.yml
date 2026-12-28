@@ -1,0 +1,74 @@
+# Every push to main: test, build and push ghcr.io/kthaisociety/kortslutning:sha-<7>, then deploy it to
+# staging through kthaisociety/deployments, and wait until it runs there. release.yml waits for this
+# workflow's run of a release commit (so a release is promoted only after it ran on staging): the two stay
+# separate files.
+name: build
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: kortslutning
+          POSTGRES_PASSWORD: kortslutning
+          POSTGRES_DB: kortslutning_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kortslutning -d kortslutning_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DB_URL: postgres://kortslutning:kortslutning@localhost:5432/kortslutning_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # No app environment variables here, exactly like the Docker build.
+      - run: npm run build
+      - name: Smoke test the standalone server
+        run: npm run smoke
+        env:
+          DATABASE_URL: postgres://kortslutning:kortslutning@localhost:5432/kortslutning_test
+          GOOGLE_CLIENT_ID: ci-placeholder
+          GOOGLE_CLIENT_SECRET: ci-placeholder
+          BETTER_AUTH_SECRET: ci-placeholder-secret-at-least-32-characters
+          APP_URL: http://localhost:3000
+          SHORT_URL: http://short.localhost:3000
+          ROOT_REDIRECT_URL: https://kthais.com
+
+  build:
+    needs: check
+    uses: kthaisociety/workflows/.github/workflows/build.yml@v0.3.0
+    permissions:
+      contents: read
+      packages: write
+
+  deploy-staging:
+    needs: build
+    uses: kthaisociety/workflows/.github/workflows/request-deploy.yml@v0.3.0
+    with:
+      environment: staging
+      tag: ${{ needs.build.outputs.tag }}
+    secrets:
+      dispatch-app-client-id: ${{ secrets.DISPATCH_APP_CLIENT_ID }}
+      dispatch-app-private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}

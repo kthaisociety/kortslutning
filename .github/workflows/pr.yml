@@ -1,13 +1,24 @@
-name: CI
+# Checks on every PR. All three jobs are required checks on main: renaming one blocks every PR until the
+# ruleset is changed too.
+name: pr
 
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
 
 jobs:
+  # PRs are squash-merged, so the title becomes the commit release-please reads.
+  title:
+    uses: kthaisociety/workflows/.github/workflows/semantic-pr.yml@v0.3.0
+    permissions:
+      pull-requests: read
+
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:18-alpine
@@ -25,8 +36,10 @@ jobs:
     env:
       TEST_DB_URL: postgres://kortslutning:kortslutning@localhost:5432/kortslutning_test
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
@@ -39,7 +52,7 @@ jobs:
       - name: Smoke test the standalone server
         run: npm run smoke
         env:
-          DB_URL: postgres://kortslutning:kortslutning@localhost:5432/kortslutning_test
+          DATABASE_URL: postgres://kortslutning:kortslutning@localhost:5432/kortslutning_test
           GOOGLE_CLIENT_ID: ci-placeholder
           GOOGLE_CLIENT_SECRET: ci-placeholder
           BETTER_AUTH_SECRET: ci-placeholder-secret-at-least-32-characters
@@ -49,6 +62,10 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build --tag kortslutning:ci .

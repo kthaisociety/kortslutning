@@ -1,5 +1,6 @@
 services:
   db:
+    # The version the pipeline runs (kthaisociety/deployments, projects/kortslutning).
     image: postgres:18-alpine
     environment:
       POSTGRES_USER: kortslutning
@@ -24,7 +25,7 @@ services:
         required: false
     environment:
       # Inside the compose network the database is reachable as "db", not localhost.
-      DB_URL: postgres://kortslutning:kortslutning@db:5432/kortslutning
+      DATABASE_URL: postgres://kortslutning:kortslutning@db:5432/kortslutning
     ports:
       - "3000:3000"
     depends_on:

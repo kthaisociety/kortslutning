@@ -6,7 +6,7 @@ const httpUrl = z.url({
 });
 
 const envSchema = z.object({
-  DB_URL: z.string().min(1),
+  DATABASE_URL: z.string().min(1),
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(32, { error: "must be at least 32 characters" }),
@@ -53,7 +53,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     throw configError([`APP_URL: must not be ${wwwAlias}, the www alias of SHORT_URL`]);
   }
   return {
-    dbUrl: values.DB_URL,
+    dbUrl: values.DATABASE_URL,
     googleClientId: values.GOOGLE_CLIENT_ID,
     googleClientSecret: values.GOOGLE_CLIENT_SECRET,
     betterAuthSecret: values.BETTER_AUTH_SECRET,

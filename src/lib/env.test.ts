@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseEnv } from "./env";
 
 const valid = {
-  DB_URL: "postgres://user:pass@localhost:5432/kortslutning",
+  DATABASE_URL: "postgres://user:pass@localhost:5432/kortslutning",
   GOOGLE_CLIENT_ID: "client-id",
   GOOGLE_CLIENT_SECRET: "client-secret",
   BETTER_AUTH_SECRET: "x".repeat(32),
@@ -14,7 +14,7 @@ const valid = {
 describe("parseEnv", () => {
   it("parses a valid environment and derives hosts", () => {
     expect(parseEnv(valid)).toEqual({
-      dbUrl: valid.DB_URL,
+      dbUrl: valid.DATABASE_URL,
       googleClientId: "client-id",
       googleClientSecret: "client-secret",
       betterAuthSecret: "x".repeat(32),

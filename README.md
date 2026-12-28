@@ -46,7 +46,7 @@ The app validates these at startup and refuses to start, naming the problem, if 
 
 | Variable               | Production example                            | Purpose                                                            |
 | ---------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
-| `DB_URL`               | `postgres://user:pass@host:5432/kortslutning` | PostgreSQL connection string                                       |
+| `DATABASE_URL`         | `postgres://user:pass@host:5432/kortslutning` | PostgreSQL connection string                                       |
 | `GOOGLE_CLIENT_ID`     | `…apps.googleusercontent.com`                 | Google OAuth client ID                                             |
 | `GOOGLE_CLIENT_SECRET` |                                               | Google OAuth client secret                                         |
 | `BETTER_AUTH_SECRET`   | output of `openssl rand -base64 32`           | Signs session cookies (at least 32 characters)                     |
@@ -57,25 +57,36 @@ The app validates these at startup and refuses to start, naming the problem, if 
 
 ## Google Cloud OAuth setup
 
-This is a one-time manual step. You need access to a Google Cloud project, ideally one inside the kthais.com Google Workspace organization.
+There is one client per environment, both in the Google Cloud project `kthais-kortslutning`:
 
-1. Open the [Google Cloud console](https://console.cloud.google.com/) and select or create a project that belongs to the **kthais.com** organization.
-2. Go to **Google Auth Platform** (APIs & Services → OAuth consent screen).
+| Client                    | Used by                       | Authorized redirect URIs                                                                                   |
+| ------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `kortslutning-production` | production                    | `https://app.ktha.is/api/auth/callback/google`                                                             |
+| `kortslutning-staging`    | staging and local development | `https://app-staging.ktha.is/api/auth/callback/google`<br>`http://localhost:3000/api/auth/callback/google` |
+
+**For local development**, ask the Platform team for the staging client's ID and secret and put them in your `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Never use production's. For the deployed app, each environment's values are in OpenBao.
+
+The project is made by OpenTofu in [`kthaisociety/infrastructure`](https://github.com/kthaisociety/infrastructure/blob/main/docs/gcp.md), but its consent screen and clients are made by hand. To rebuild them:
+
+1. Open **Google Auth Platform** in the [Google Cloud console](https://console.cloud.google.com/), in that project.
    - **Branding:** app name `ktha.is`, a support email, and optionally the KTH AI Society logo.
-   - **Audience:** choose **Internal**. Google then only lets kthais.com Workspace accounts sign in, on top of the app's own checks. (Internal is only available for projects inside a Workspace organization.)
+   - **Audience:** choose **Internal**. Google then only lets kthais.com Workspace accounts sign in, on top of the app's own checks.
    - **Data access:** no extra scopes are needed. Sign-in uses `openid`, `email` and `profile`.
-3. Go to **Clients → Create client**.
-   - Application type: **Web application**, name `ktha.is dashboard`.
-   - **Authorized redirect URIs**:
-     - `https://app.ktha.is/api/auth/callback/google`
-     - `http://localhost:3000/api/auth/callback/google` (local development)
-4. Copy the **Client ID** and **Client secret** into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: your local `.env` for development, and the production secret store for the deployment. You can also create a separate client for local development.
+2. Go to **Clients → Create client**, type **Web application**, once per row of the table.
 
 The app restricts sign-in to `@kthais.com` itself as well: it asks Google for the `kthais.com` hosted domain and verifies the ID token's `hd` claim, and it refuses to create a user unless the verified email ends in `@kthais.com`.
 
 ## Deployment
 
-The image is built from the `Dockerfile` (Next.js standalone output, Node.js 22):
+kortslutning runs on KTHAIS's delivery pipeline:
+
+- **Staging:** every merge to `main` builds `ghcr.io/kthaisociety/kortslutning:sha-<commit>` and deploys it.
+- **Production:** merging the release PR that release-please keeps open deploys that version.
+- **Configuration** is in [`kthaisociety/deployments`](https://github.com/kthaisociety/deployments), `projects/kortslutning/project.yaml`; secret values are in OpenBao, and production's database is backed up every night. The full guide is [app-delivery.md](https://github.com/kthaisociety/infrastructure/blob/main/docs/app-delivery.md).
+
+PR titles are Conventional Commits (`feat: …`, `fix: …`): they become the changelog and decide the next version.
+
+To run the image by hand (Next.js standalone output, Node.js 22):
 
 ```bash
 docker build -t kortslutning .
@@ -87,7 +98,7 @@ docker run -p 3000:3000 --env-file /etc/kortslutning/production.env kortslutning
 - **`HOSTNAME`:** keep the Dockerfile's `HOSTNAME=0.0.0.0`. With a loopback value such as `127.0.0.1`, Next.js treats the app's internal rewrites as external requests and **every short link returns 404**.
 - **Database:** PostgreSQL 14 or newer. Migrations run automatically at startup, so run a single instance (or make sure only one starts at a time).
 - **Offboarding:** sessions last 7 days and are not extended, so someone removed from the kthais.com Workspace loses access within a week. To revoke access immediately, delete their user row (this also deletes their sessions; their links stay, without an author):
-  `psql "$DB_URL" -c "DELETE FROM \"user\" WHERE email = 'name@kthais.com';"`
+  `psql "$DATABASE_URL" -c "DELETE FROM \"user\" WHERE email = 'name@kthais.com';"`
 - **Secrets:** generate `BETTER_AUTH_SECRET` once (`openssl rand -base64 32`) and keep it stable; changing it signs everyone out.
 - `.dockerignore` keeps `.env` files out of the image; configuration comes only from the runtime environment.
 
@@ -96,7 +107,7 @@ docker run -p 3000:3000 --env-file /etc/kortslutning/production.env kortslutning
 - **Unit tests** (`*.test.ts`): slug and URL rules, host routing, env parsing, the email-domain check, QR rendering.
 - **Integration tests** (`*.int.test.ts`): the link repository and service against PostgreSQL (`TEST_DB_URL`).
 - **Smoke test** (`npm run smoke`): the real standalone server, checked over HTTP with real `Host` headers.
-- **CI** (`.github/workflows/ci.yml`) runs lint, typecheck, tests, an environment-less build (like the Docker build), the smoke test, and a Docker build.
+- **CI** (`.github/workflows/pr.yml` on PRs, `build.yml` on `main`) runs lint, typecheck, tests, an environment-less build (like the Docker build), the smoke test, and a Docker build.
 
 Manual checklist (needs a real Google OAuth client):
 
